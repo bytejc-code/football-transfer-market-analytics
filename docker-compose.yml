@@ -1,0 +1,303 @@
+services:
+
+  # =========================================================
+  # HDFS
+  # =========================================================
+
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: namenode
+    hostname: namenode
+    restart: unless-stopped
+
+    environment:
+      CLUSTER_NAME: transfermarkt
+      CORE_CONF_fs_defaultFS: hdfs://namenode:9000
+      CORE_CONF_hadoop_http_staticuser_user: root
+      CORE_CONF_hadoop_proxyuser_hue_hosts: "*"
+      CORE_CONF_hadoop_proxyuser_hue_groups: "*"
+      CORE_CONF_io_compression_codecs: org.apache.hadoop.io.compress.SnappyCodec
+
+      HDFS_CONF_dfs_webhdfs_enabled: "true"
+      HDFS_CONF_dfs_permissions_enabled: "false"
+      HDFS_CONF_dfs_namenode_datanode_registration_ip___hostname___check: "false"
+      HDFS_CONF_dfs_replication: "3"
+
+    ports:
+      # HDFS Web UI
+      - "8082:9870"
+
+      # HDFS RPC
+      - "9000:9000"
+
+    volumes:
+      # Persistent HDFS metadata
+      - namenode_data:/hadoop/dfs/name
+
+      - ./nbs:/input:ro
+
+    networks:
+      - bigdata-net
+
+
+  datanode1:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: datanode1
+    hostname: datanode1
+    restart: unless-stopped
+
+    depends_on:
+      - namenode
+
+    environment:
+      SERVICE_PRECONDITION: "namenode:9870"
+
+      CORE_CONF_fs_defaultFS: hdfs://namenode:9000
+      CORE_CONF_hadoop_http_staticuser_user: root
+
+      HDFS_CONF_dfs_webhdfs_enabled: "true"
+      HDFS_CONF_dfs_permissions_enabled: "false"
+      HDFS_CONF_dfs_namenode_datanode_registration_ip___hostname___check: "false"
+      HDFS_CONF_dfs_replication: "3"
+
+    volumes:
+      - datanode1_data:/hadoop/dfs/data
+
+    networks:
+      - bigdata-net
+
+
+  datanode2:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: datanode2
+    hostname: datanode2
+    restart: unless-stopped
+
+    depends_on:
+      - namenode
+
+    environment:
+      SERVICE_PRECONDITION: "namenode:9870"
+
+      CORE_CONF_fs_defaultFS: hdfs://namenode:9000
+      CORE_CONF_hadoop_http_staticuser_user: root
+
+      HDFS_CONF_dfs_webhdfs_enabled: "true"
+      HDFS_CONF_dfs_permissions_enabled: "false"
+      HDFS_CONF_dfs_namenode_datanode_registration_ip___hostname___check: "false"
+      HDFS_CONF_dfs_replication: "3"
+
+    volumes:
+      - datanode2_data:/hadoop/dfs/data
+
+    networks:
+      - bigdata-net
+
+
+  datanode3:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: datanode3
+    hostname: datanode3
+    restart: unless-stopped
+
+    depends_on:
+      - namenode
+
+    environment:
+      SERVICE_PRECONDITION: "namenode:9870"
+
+      CORE_CONF_fs_defaultFS: hdfs://namenode:9000
+      CORE_CONF_hadoop_http_staticuser_user: root
+
+      HDFS_CONF_dfs_webhdfs_enabled: "true"
+      HDFS_CONF_dfs_permissions_enabled: "false"
+      HDFS_CONF_dfs_namenode_datanode_registration_ip___hostname___check: "false"
+      HDFS_CONF_dfs_replication: "3"
+
+    volumes:
+      - datanode3_data:/hadoop/dfs/data
+
+    networks:
+      - bigdata-net
+
+
+  # =========================================================
+  # SPARK MASTER
+  # =========================================================
+
+  spark-master:
+    image: quay.io/jupyter/all-spark-notebook:be6f1a6c5415
+    container_name: spark-master
+    hostname: spark-master
+    restart: unless-stopped
+
+    command:
+      - /usr/local/spark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+      - --port
+      - "7077"
+      - --webui-port
+      - "8080"
+
+    environment:
+      PYSPARK_PYTHON: /opt/conda/bin/python
+
+    ports:
+      # Spark Master
+      - "7077:7077"
+
+      # Spark Master Web UI
+      - "8080:8080"
+
+    networks:
+      - bigdata-net
+
+
+  # =========================================================
+  # SPARK WORKER 1
+  # =========================================================
+
+  spark-worker-1:
+    image: quay.io/jupyter/all-spark-notebook:be6f1a6c5415
+    container_name: spark-worker-1
+    hostname: spark-worker-1
+    restart: unless-stopped
+
+    depends_on:
+      - spark-master
+
+    command:
+      - /usr/local/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --host
+      - spark-worker-1
+      - --webui-port
+      - "8081"
+      - --cores
+      - "2"
+      - --memory
+      - "2g"
+      - --work-dir
+      - /tmp/spark-work
+      - spark://spark-master:7077
+
+    environment:
+      PYSPARK_PYTHON: /opt/conda/bin/python
+
+    volumes:
+      - ./nbs:/home/jovyan/work/nbs:ro
+
+    ports:
+      - "8081:8081"
+
+    networks:
+      - bigdata-net
+
+
+  # =========================================================
+  # SPARK WORKER 2
+  # =========================================================
+
+  spark-worker-2:
+    image: quay.io/jupyter/all-spark-notebook:be6f1a6c5415
+    container_name: spark-worker-2
+    hostname: spark-worker-2
+    restart: unless-stopped
+
+    depends_on:
+      - spark-master
+
+    command:
+      - /usr/local/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --host
+      - spark-worker-2
+      - --webui-port
+      - "8081"
+      - --cores
+      - "2"
+      - --memory
+      - "2g"
+      - --work-dir
+      - /tmp/spark-work
+      - spark://spark-master:7077
+
+    environment:
+      PYSPARK_PYTHON: /opt/conda/bin/python
+
+    volumes:
+      - ./nbs:/home/jovyan/work/nbs:ro
+
+    ports:
+      - "8083:8081"
+
+    networks:
+      - bigdata-net
+
+
+  # =========================================================
+  # JUPYTER + SPARK DRIVER
+  # =========================================================
+
+  jupyter:
+    image: quay.io/jupyter/all-spark-notebook:be6f1a6c5415
+    container_name: jupyternb
+    hostname: jupyternb
+    restart: unless-stopped
+
+    depends_on:
+      - spark-master
+      - spark-worker-1
+      - spark-worker-2
+      - namenode
+
+    environment:
+
+      SPARK_MASTER_URL: spark://spark-master:7077
+
+      DATA_DIR: hdfs://namenode:9000/transfermarkt/raw
+
+      PYSPARK_PYTHON: /opt/conda/bin/python
+      PYSPARK_DRIVER_PYTHON: /opt/conda/bin/python
+
+      SPARK_LOCAL_HOSTNAME: jupyternb
+
+      PYSPARK_SUBMIT_ARGS: >-
+        --conf spark.driver.host=jupyternb
+        --conf spark.driver.bindAddress=0.0.0.0
+        pyspark-shell
+
+    volumes:
+      - ./nbs:/home/jovyan/work/nbs
+
+    ports:
+      - "8888:8888"
+
+    command:
+      - start-notebook.py
+      - --ServerApp.root_dir=/home/jovyan/work/nbs
+
+    networks:
+      - bigdata-net
+
+
+# =========================================================
+# SHARED DOCKER NETWORK
+# =========================================================
+
+networks:
+  bigdata-net:
+    driver: bridge
+
+
+# =========================================================
+# PERSISTENT HDFS STORAGE
+# =========================================================
+
+volumes:
+  namenode_data:
+  datanode1_data:
+  datanode2_data:
+  datanode3_data:
